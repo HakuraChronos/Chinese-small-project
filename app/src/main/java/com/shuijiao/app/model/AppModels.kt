@@ -1,0 +1,97 @@
+package com.shuijiao.app.model
+
+import java.util.Locale
+
+enum class AppLanguage(
+    val code: String,
+    val displayName: String,
+    val nativeName: String,
+    val locale: Locale
+) {
+    TRADITIONAL_CHINESE(
+        code = "zh-TW",
+        displayName = "Traditional Chinese",
+        nativeName = "繁體中文",
+        locale = Locale.TAIWAN
+    ),
+    ENGLISH(
+        code = "en",
+        displayName = "English",
+        nativeName = "English",
+        locale = Locale.US
+    ),
+    VIETNAMESE(
+        code = "vi",
+        displayName = "Vietnamese",
+        nativeName = "Tiếng Việt",
+        locale = Locale("vi", "VN")
+    );
+
+    val isChinese: Boolean
+        get() = this == TRADITIONAL_CHINESE
+}
+
+enum class PronunciationMode(val label: String) {
+    BOTH("Pinyin + 注音"),
+    PINYIN("Pinyin"),
+    ZHUYIN("注音")
+}
+
+data class DictionarySense(
+    val partOfSpeech: String,
+    val meanings: List<String>
+)
+
+data class DictionaryEntry(
+    val traditional: String,
+    val simplified: String,
+    val pinyin: String,
+    val zhuyin: String,
+    val hanViet: String,
+    val pos: String,
+    val english: String,
+    val vietnamese: String,
+    val tocflBand: String,
+    val example: String
+)
+
+data class TranslationResult(
+    val sourceText: String,
+    val translatedText: String,
+    val sourceLang: AppLanguage,
+    val targetLang: AppLanguage,
+    val pinyin: String? = null,
+    val zhuyin: String? = null,
+    val hanViet: String? = null,
+    val tocflBand: String? = null,
+    val secondaryTranslation: String? = null,
+    val secondaryLang: AppLanguage? = null,
+    val senses: List<DictionarySense> = emptyList(),
+    val examples: List<String> = emptyList(),
+    val isOfflineResult: Boolean = false,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+enum class PackDownloadState {
+    NOT_DOWNLOADED,
+    DOWNLOADING,
+    DOWNLOADED,
+    ERROR
+}
+
+data class OfflinePackInfo(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val state: PackDownloadState
+)
+
+data class DrawnPoint(
+    val x: Float,
+    val y: Float,
+    val timestamp: Long
+)
+
+data class DrawnStroke(
+    val points: List<DrawnPoint>
+)
