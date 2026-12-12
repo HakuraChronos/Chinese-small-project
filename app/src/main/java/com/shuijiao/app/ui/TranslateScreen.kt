@@ -103,8 +103,8 @@ private data class StarterWord(
 )
 
 private val StarterWords = listOf(
+    StarterWord("睡覺", "shuì jiào", "ㄕㄨㄟˋ ㄐㄧㄠˋ", "Thụy Giác", "sleep • ngủ"),
     StarterWord("喜歡", "xǐ huān", "ㄒㄧˇ ㄏㄨㄢ", "Hỷ Hoan", "like • thích"),
-    StarterWord("水餃", "shuǐ jiǎo", "ㄕㄨㄟˇ ㄐㄧㄠˇ", "Thủy Giảo", "dumplings • sủi cảo"),
     StarterWord("謝謝", "xiè xie", "ㄒㄧㄝˋ ˙ㄒㄧㄝ", "Tạ Tạ", "thank you • cảm ơn"),
     StarterWord("學習", "xué xí", "ㄒㄩㄝˊ ㄒㄧˊ", "Học Tập", "learn • học tập"),
     StarterWord("加油", "jiā yóu", "ㄐㄧㄚ ㄧㄡˊ", "Gia Du", "keep going • cố lên")
@@ -350,12 +350,14 @@ private fun CambridgeDictionaryHeader(
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = CambridgeYellow
+                    color = Color(0xFFFFFCF7),
+                    border = BorderStroke(1.8.dp, Color(0xFFC62828))
                 ) {
                     Text(
-                        text = "水餃",
-                        color = CambridgeNavyDark,
+                        text = "睡覺",
+                        color = Color(0xFFD32F2F),
                         fontWeight = FontWeight.ExtraBold,
+                        fontFamily = FontFamily.Serif,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
