@@ -29,6 +29,32 @@ object CharacterStrokeRepository {
 
     val guidedCharacters: List<CharacterStrokeGuide> = listOf(
         CharacterStrokeGuide(
+            character = '睡',
+            pinyin = "shuì",
+            zhuyin = PinyinToZhuyinConverter.convert("shuì"),
+            hanViet = "Thụy",
+            radical = "目",
+            radicalMeaning = "eye",
+            components = listOf("目 (eye)", "垂 (droop/hang down)"),
+            meaningEn = "to sleep",
+            meaningVi = "ngủ",
+            strokes = listOf(
+                listOf(0.16f to 0.22f, 0.16f to 0.80f), // 目 1
+                listOf(0.16f to 0.22f, 0.34f to 0.22f, 0.34f to 0.80f), // 目 2
+                listOf(0.16f to 0.42f, 0.34f to 0.42f), // 目 3
+                listOf(0.16f to 0.60f, 0.34f to 0.60f), // 目 4
+                listOf(0.16f to 0.78f, 0.34f to 0.78f), // 目 5
+                listOf(0.76f to 0.16f, 0.50f to 0.24f), // 垂 1 top sweep
+                listOf(0.44f to 0.34f, 0.84f to 0.34f), // 垂 2 horizontal
+                listOf(0.42f to 0.50f, 0.88f to 0.50f), // 垂 3 long horizontal
+                listOf(0.50f to 0.40f, 0.50f to 0.62f), // 垂 4 left vertical
+                listOf(0.78f to 0.40f, 0.78f to 0.62f), // 垂 5 right vertical
+                listOf(0.46f to 0.66f, 0.84f to 0.66f), // 垂 6 horizontal
+                listOf(0.64f to 0.22f, 0.64f to 0.82f), // 垂 7 center vertical
+                listOf(0.42f to 0.82f, 0.88f to 0.82f)  // 垂 8 bottom horizontal
+            )
+        ),
+        CharacterStrokeGuide(
             character = '水',
             pinyin = "shuǐ",
             zhuyin = PinyinToZhuyinConverter.convert("shuǐ"),

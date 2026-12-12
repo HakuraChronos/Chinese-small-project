@@ -42,6 +42,33 @@ data class DictionarySense(
     val meanings: List<String>
 )
 
+data class CompoundWordInfo(
+    val word: String,
+    val pinyin: String,
+    val hanViet: String,
+    val meaningEn: String,
+    val meaningVi: String,
+    val shiftNote: String = ""
+)
+
+data class UsageExample(
+    val context: String,
+    val chinese: String,
+    val pinyin: String,
+    val english: String,
+    val vietnamese: String
+)
+
+data class WordExplanation(
+    val usageNote: String,
+    val etymologyOrTip: String = "",
+    val polyphoneNote: String? = null,
+    val synonyms: List<String> = emptyList(),
+    val antonyms: List<String> = emptyList(),
+    val compounds: List<CompoundWordInfo> = emptyList(),
+    val contextualExamples: List<UsageExample> = emptyList()
+)
+
 data class DictionaryEntry(
     val traditional: String,
     val simplified: String,
@@ -68,6 +95,7 @@ data class TranslationResult(
     val secondaryLang: AppLanguage? = null,
     val senses: List<DictionarySense> = emptyList(),
     val examples: List<String> = emptyList(),
+    val explanation: WordExplanation? = null,
     val isOfflineResult: Boolean = false,
     val timestamp: Long = System.currentTimeMillis()
 )

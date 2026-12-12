@@ -1,9 +1,11 @@
 package com.shuijiao.app.phonetics
 
+import com.shuijiao.app.data.WordKnowledgeRepository
 import com.shuijiao.app.model.DrawnPoint
 import com.shuijiao.app.writing.CharacterStrokeRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,5 +37,14 @@ class OfflinePhoneticsTest {
         )
         assertTrue(CharacterStrokeRepository.evaluateStroke(goodDraw, horizontalStroke, 100f, 100f))
         assertFalse(CharacterStrokeRepository.evaluateStroke(reversedDraw, horizontalStroke, 100f, 100f))
+    }
+
+    @Test
+    fun wordKnowledgeProvidesCompoundsAndPolyphoneInfo() {
+        val exp = WordKnowledgeRepository.buildExplanation("睡覺", null)
+        assertNotNull(exp)
+        assertTrue(exp!!.compounds.any { it.word == "睡著" })
+        assertNotNull(exp.polyphoneNote)
+        assertTrue(exp.contextualExamples.isNotEmpty())
     }
 }

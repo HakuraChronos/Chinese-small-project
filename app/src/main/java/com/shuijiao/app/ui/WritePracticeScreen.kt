@@ -69,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shuijiao.app.data.WordKnowledgeRepository
 import com.shuijiao.app.model.AppLanguage
 import com.shuijiao.app.model.DrawnPoint
 import com.shuijiao.app.ui.theme.CambridgeBlue
@@ -84,6 +85,7 @@ import kotlinx.coroutines.delay
 fun WritePracticeScreen(
     selectedChar: Char,
     onSelectChar: (Char) -> Unit,
+    onLookupWord: (String) -> Unit = {},
     onSpeak: (String, AppLanguage) -> Unit
 ) {
     val guide = remember(selectedChar) { CharacterStrokeRepository.getOrFallback(selectedChar) }
@@ -488,6 +490,94 @@ fun WritePracticeScreen(
                                 )
                             ) {
                                 Text("Next Character", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Deep Character Explanation & Word Combinations (Hanzii-style)
+            val charExplanation = remember(selectedChar) {
+                WordKnowledgeRepository.getCurated(selectedChar.toString())
+            }
+            if (charExplanation != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "CHARACTER USAGE & COMBINATIONS • 字義與組詞",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = CambridgeBlue,
+                            letterSpacing = 0.5.sp
+                        )
+                        if (charExplanation.usageNote.isNotBlank()) {
+                            Text(
+                                text = charExplanation.usageNote,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        if (charExplanation.etymologyOrTip.isNotBlank()) {
+                            Text(
+                                text = "Etymology: ${charExplanation.etymologyOrTip}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        charExplanation.polyphoneNote?.let { poly ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = CambridgeYellow.copy(alpha = 0.25f)
+                            ) {
+                                Text(
+                                    text = poly,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
+                        }
+                        if (charExplanation.compounds.isNotEmpty()) {
+                            charExplanation.compounds.forEach { comp ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onLookupWord(comp.word) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(
+                                                text = comp.word,
+                                                fontWeight = FontWeight.Bold,
+                                                fontFamily = FontFamily.Serif
+                                            )
+                                            Text(
+                                                text = "/${comp.pinyin}/ • ${comp.hanViet}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = CambridgeBlue
+                                            )
+                                        }
+                                        Text(
+                                            text = "${comp.meaningEn} • ${comp.meaningVi}",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        if (comp.shiftNote.isNotBlank()) {
+                                            Text(
+                                                text = comp.shiftNote,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

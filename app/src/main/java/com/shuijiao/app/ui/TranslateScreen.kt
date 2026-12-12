@@ -259,6 +259,8 @@ fun TranslateScreenContent(
                     pronunciationMode = uiState.pronunciationMode,
                     onToggleBookmark = onToggleBookmark,
                     onOpenCharBreakdown = onOpenCharBreakdown,
+                    onLookupWord = onLookupWord,
+                    onSpeakChinese = { onSpeak(it, AppLanguage.TRADITIONAL_CHINESE) },
                     onSpeakSource = {
                         onSpeak(uiState.translationResult.sourceText, uiState.translationResult.sourceLang)
                     },
@@ -715,6 +717,8 @@ private fun DictionaryEntryCard(
     pronunciationMode: PronunciationMode,
     onToggleBookmark: () -> Unit,
     onOpenCharBreakdown: (Char) -> Unit,
+    onLookupWord: (String) -> Unit,
+    onSpeakChinese: (String) -> Unit,
     onSpeakSource: () -> Unit,
     onSpeakTarget: () -> Unit,
     onCopyTarget: () -> Unit
@@ -983,8 +987,84 @@ private fun DictionaryEntryCard(
                     }
                 }
 
-                // Example sentences
-                if (result.examples.isNotEmpty()) {
+                // Contextual Bilingual Examples OR basic fallback examples
+                val exp = result.explanation
+                if (exp != null && exp.contextualExamples.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "REAL-LIFE EXAMPLES • 情境例句",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = CambridgeBlue,
+                        letterSpacing = 0.6.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        exp.contextualExamples.forEach { ex ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = CambridgeBlue.copy(alpha = 0.14f)
+                                        ) {
+                                            Text(
+                                                text = ex.context,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CambridgeBlue,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onSpeakChinese(ex.chinese) },
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                                contentDescription = "Listen example",
+                                                tint = CambridgeBlue,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = ex.chinese,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = ex.pinyin,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = CambridgeBlue
+                                    )
+                                    Text(
+                                        text = "EN: ${ex.english}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "VI: ${ex.vietnamese}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (result.examples.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(14.dp))
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -1009,6 +1089,171 @@ private fun DictionaryEntryCard(
                                     style = MaterialTheme.typography.bodySmall,
                                     fontStyle = FontStyle.Italic
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // Deep Usage, Etymology, Polyphone Alert, Synonyms/Antonyms, and Word Combinations (Hanzii-style)
+                if (exp != null) {
+                    if (exp.usageNote.isNotBlank() || exp.etymologyOrTip.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = CambridgeBlue.copy(alpha = 0.07f),
+                            border = BorderStroke(1.dp, CambridgeBlue.copy(alpha = 0.22f))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "USAGE & CHARACTER INSIGHT • 用法說明",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CambridgeBlue,
+                                    letterSpacing = 0.5.sp
+                                )
+                                if (exp.usageNote.isNotBlank()) {
+                                    Text(
+                                        text = exp.usageNote,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                if (exp.etymologyOrTip.isNotBlank()) {
+                                    Text(
+                                        text = "Memory Tip: ${exp.etymologyOrTip}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    exp.polyphoneNote?.takeIf { it.isNotBlank() }?.let { poly ->
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = CambridgeYellow.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, CambridgeYellow)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                                Text(
+                                    text = "PRONUNCIATION SHIFT • 多音字",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CambridgeNavyDark
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = poly,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    if (exp.synonyms.isNotEmpty() || exp.antonyms.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            exp.synonyms.forEach { syn ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFE6F4EA),
+                                    modifier = Modifier.clickable { onLookupWord(syn) }
+                                ) {
+                                    Text(
+                                        text = "≈ $syn",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFF137333),
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            exp.antonyms.forEach { ant ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFFCE8E6),
+                                    modifier = Modifier.clickable { onLookupWord(ant) }
+                                ) {
+                                    Text(
+                                        text = "≠ $ant",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFFC5221F),
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (exp.compounds.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = "WORD COMBINATIONS • 詞彙組合 (TAP TO LOOK UP)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = CambridgeBlue,
+                            letterSpacing = 0.5.sp
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            exp.compounds.forEach { comp ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onLookupWord(comp.word) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = comp.word,
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                fontFamily = FontFamily.Serif
+                                            )
+                                            Text(
+                                                text = "/${comp.pinyin}/",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = comp.hanViet,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = CambridgeBlue,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                        Text(
+                                            text = "${comp.meaningEn} • ${comp.meaningVi}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        if (comp.shiftNote.isNotBlank()) {
+                                            Text(
+                                                text = comp.shiftNote,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = CambridgeBlue
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

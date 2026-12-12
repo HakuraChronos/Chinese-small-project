@@ -135,6 +135,10 @@ class MainActivity : ComponentActivity() {
                             AppTab.WRITE -> WritePracticeScreen(
                                 selectedChar = uiState.selectedWriteChar,
                                 onSelectChar = mainViewModel::selectWriteChar,
+                                onLookupWord = { word ->
+                                    mainViewModel.selectTab(AppTab.DICTIONARY)
+                                    mainViewModel.lookupWord(word)
+                                },
                                 onSpeak = { text, lang -> ttsHelper.speak(text, lang) }
                             )
 

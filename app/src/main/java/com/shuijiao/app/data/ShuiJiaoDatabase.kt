@@ -276,6 +276,47 @@ class ShuiJiaoDatabase(
         return null
     }
 
+    /**
+     * Finds other words in the local dictionary that share characters with [chineseText],
+     * letting learners see how a character changes meaning in compound words offline.
+     */
+    fun findRelatedCompounds(chineseText: String, limit: Int = 6): List<DictionaryEntry> {
+        val hanzi = chineseText.filter { it.code in 0x4E00..0x9FFF }.toList().distinct().take(3)
+        if (hanzi.isEmpty()) return emptyList()
+
+        val whereParts = hanzi.joinToString(" OR ") { "traditional LIKE ?" }
+        val args = (hanzi.map { "%$it%" } + listOf(chineseText.trim(), limit.toString())).toTypedArray()
+
+        val sql = """
+            SELECT traditional, simplified, pinyin, zhuyin, han_viet, pos, english, vietnamese, tocfl_band, example
+            FROM dictionary_entries
+            WHERE ($whereParts) AND traditional != ?
+            ORDER BY LENGTH(traditional) ASC
+            LIMIT ?
+        """.trimIndent()
+
+        val results = mutableListOf<DictionaryEntry>()
+        readableDatabase.rawQuery(sql, args).use { c ->
+            while (c.moveToNext()) {
+                results.add(
+                    DictionaryEntry(
+                        traditional = c.getString(0),
+                        simplified = c.getString(1),
+                        pinyin = c.getString(2),
+                        zhuyin = c.getString(3),
+                        hanViet = c.getString(4),
+                        pos = c.getString(5),
+                        english = c.getString(6),
+                        vietnamese = c.getString(7),
+                        tocflBand = c.getString(8),
+                        example = c.getString(9)
+                    )
+                )
+            }
+        }
+        return results
+    }
+
     fun saveHistory(result: TranslationResult) {
         val cv = ContentValues().apply {
             put("source_text", result.sourceText)

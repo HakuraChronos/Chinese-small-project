@@ -1,6 +1,7 @@
 package com.shuijiao.app.translation
 
 import com.shuijiao.app.data.ShuiJiaoDatabase
+import com.shuijiao.app.data.WordKnowledgeRepository
 import com.shuijiao.app.model.AppLanguage
 import com.shuijiao.app.model.DictionaryEntry
 import com.shuijiao.app.model.DictionarySense
@@ -46,6 +47,7 @@ class HybridDictionaryRepository(
             }
             val enriched = base.copy(
                 hanViet = base.hanViet ?: chineseText?.let { HanVietDictionary.lookup(it) },
+                explanation = chineseText?.let { WordKnowledgeRepository.buildExplanation(it, database) },
                 isOfflineResult = false
             )
             return Result.success(enriched)
@@ -54,7 +56,17 @@ class HybridDictionaryRepository(
         // Tier 3: Automatic on-device ML Kit offline sentence translation fallback
         val offlineResult = offlineEngine.translateOffline(trimmed, source, target)
         if (offlineResult.isSuccess) {
-            return offlineResult
+            val base = offlineResult.getOrThrow()
+            val chineseText = when {
+                source.isChinese -> base.sourceText
+                target.isChinese -> base.translatedText
+                else -> null
+            }
+            return Result.success(
+                base.copy(
+                    explanation = chineseText?.let { WordKnowledgeRepository.buildExplanation(it, database) }
+                )
+            )
         }
 
         return Result.failure(
@@ -103,6 +115,7 @@ class HybridDictionaryRepository(
             secondaryLang = secondaryLang,
             senses = listOf(DictionarySense(partOfSpeech = entry.pos, meanings = meaningsList)),
             examples = if (entry.example.isNotBlank()) listOf(entry.example) else emptyList(),
+            explanation = WordKnowledgeRepository.buildExplanation(entry.traditional, database),
             isOfflineResult = true
         )
     }
