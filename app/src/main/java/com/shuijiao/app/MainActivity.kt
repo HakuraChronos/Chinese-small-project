@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
 
                             AppTab.WRITE -> WritePracticeScreen(
                                 selectedChar = uiState.selectedWriteChar,
+                                guide = uiState.selectedStrokeGuide,
                                 onSelectChar = mainViewModel::selectWriteChar,
                                 onLookupWord = { word ->
                                     mainViewModel.selectTab(AppTab.DICTIONARY)

@@ -84,11 +84,11 @@ import kotlinx.coroutines.delay
 @Composable
 fun WritePracticeScreen(
     selectedChar: Char,
+    guide: CharacterStrokeGuide,
     onSelectChar: (Char) -> Unit,
     onLookupWord: (String) -> Unit = {},
     onSpeak: (String, AppLanguage) -> Unit
 ) {
-    val guide = remember(selectedChar) { CharacterStrokeRepository.getOrFallback(selectedChar) }
     var isTraceMode by remember { mutableStateOf(false) }
 
     // Animation state (Watch mode)

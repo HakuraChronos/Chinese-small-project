@@ -30,13 +30,37 @@ class HybridDictionaryRepository(
             return Result.failure(IllegalArgumentException("Input text is empty"))
         }
 
-        // Tier 1: Instant local SQLite dictionary match (100% offline, richest metadata)
+        // Tier 1: Instant local SQLite dictionary match (125k+ entries, 100% offline)
         val localMatch = database.findExactMatch(trimmed, source)
         if (localMatch != null) {
+            // If target is Vietnamese and this CC-CEDICT entry doesn't have curated Vietnamese yet,
+            // try translating to Vietnamese via offline ML Kit or online API while preserving rich local metadata
+            if (target == AppLanguage.VIETNAMESE && localMatch.vietnamese.isBlank()) {
+                val baseEntry = entryToTranslationResult(localMatch, source, target)
+                val viTranslated = offlineEngine.translateOffline(localMatch.traditional, AppLanguage.TRADITIONAL_CHINESE, AppLanguage.VIETNAMESE)
+                    .getOrNull()?.translatedText
+                    ?: onlineService.translate(localMatch.traditional, AppLanguage.TRADITIONAL_CHINESE, AppLanguage.VIETNAMESE)
+                        .getOrNull()?.translatedText
+                return Result.success(
+                    if (!viTranslated.isNullOrBlank()) {
+                        baseEntry.copy(
+                            translatedText = viTranslated,
+                            secondaryTranslation = localMatch.english,
+                            secondaryLang = AppLanguage.ENGLISH
+                        )
+                    } else {
+                        baseEntry.copy(
+                            translatedText = localMatch.english.substringBefore(';').trim(),
+                            secondaryTranslation = "Hán-Việt: ${localMatch.hanViet.ifBlank { "—" }} (Download VI offline pack for full Vietnamese)",
+                            secondaryLang = AppLanguage.ENGLISH
+                        )
+                    }
+                )
+            }
             return Result.success(entryToTranslationResult(localMatch, source, target))
         }
 
-        // Tier 2: Online API (for full sentences or words outside local DB), enriched with Hán-Việt
+        // Tier 2: Online API (for full sentences or words outside local DB), enriched with Unihan Hán-Việt
         val onlineResult = onlineService.translate(trimmed, source, target)
         if (onlineResult.isSuccess) {
             val base = onlineResult.getOrThrow()
@@ -46,7 +70,7 @@ class HybridDictionaryRepository(
                 else -> null
             }
             val enriched = base.copy(
-                hanViet = base.hanViet ?: chineseText?.let { HanVietDictionary.lookup(it) },
+                hanViet = base.hanViet ?: chineseText?.let { database.lookupHanViet(it) ?: HanVietDictionary.lookup(it) },
                 explanation = chineseText?.let { WordKnowledgeRepository.buildExplanation(it, database) },
                 isOfflineResult = false
             )
@@ -57,13 +81,20 @@ class HybridDictionaryRepository(
         val offlineResult = offlineEngine.translateOffline(trimmed, source, target)
         if (offlineResult.isSuccess) {
             val base = offlineResult.getOrThrow()
+            val finalTranslated = if (target.isChinese) {
+                database.convertSimplifiedWithUnihan(base.translatedText)
+            } else {
+                base.translatedText
+            }
             val chineseText = when {
                 source.isChinese -> base.sourceText
-                target.isChinese -> base.translatedText
+                target.isChinese -> finalTranslated
                 else -> null
             }
             return Result.success(
                 base.copy(
+                    translatedText = finalTranslated,
+                    hanViet = chineseText?.let { database.lookupHanViet(it) ?: HanVietDictionary.lookup(it) },
                     explanation = chineseText?.let { WordKnowledgeRepository.buildExplanation(it, database) }
                 )
             )

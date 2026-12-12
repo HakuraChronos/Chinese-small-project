@@ -18,6 +18,8 @@ import com.shuijiao.app.ocr.OfflineChineseOcrRecognizer
 import com.shuijiao.app.translation.HybridDictionaryRepository
 import com.shuijiao.app.translation.OfflineTranslationEngine
 import com.shuijiao.app.translation.OnlineTranslationRepository
+import com.shuijiao.app.writing.CharacterStrokeGuide
+import com.shuijiao.app.writing.CharacterStrokeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -41,7 +43,8 @@ enum class ActiveSheet {
 
 data class MainUiState(
     val activeTab: AppTab = AppTab.DICTIONARY,
-    val selectedWriteChar: Char = '水',
+    val selectedWriteChar: Char = '睡',
+    val selectedStrokeGuide: CharacterStrokeGuide = CharacterStrokeRepository.getOrFallback('睡'),
     val studyBand: String = "ALL",
     val studyDeck: List<DictionaryEntry> = emptyList(),
     val masteredCount: Int = 0,
@@ -67,6 +70,7 @@ data class MainUiState(
         PackDownloadState.NOT_DOWNLOADED
     },
     val offlineDictionaryCount: Int = 0,
+    val offlineCharInfoCount: Int = 0,
     val activeSheet: ActiveSheet? = null
 )
 
@@ -101,13 +105,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadInitialLocalState() {
         viewModelScope.launch(Dispatchers.IO) {
             val count = database.getDictionaryCount()
+            val charCount = database.getCharInfoCount()
             val history = database.getRecentHistory(20)
             val bookmarks = database.getBookmarks()
             val deck = database.getDictionaryByBand("ALL")
             val (mastered, reviews) = database.getSrsStats()
+            val initialGuide = database.getCharStrokeGuide('睡') ?: CharacterStrokeRepository.getOrFallback('睡')
             _uiState.update {
                 it.copy(
                     offlineDictionaryCount = count,
+                    offlineCharInfoCount = charCount,
+                    selectedStrokeGuide = initialGuide,
                     history = history,
                     bookmarks = bookmarks,
                     studyDeck = deck,
@@ -127,10 +135,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectWriteChar(ch: Char) {
         _uiState.update { it.copy(selectedWriteChar = ch) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val guide = database.getCharStrokeGuide(ch) ?: CharacterStrokeRepository.getOrFallback(ch)
+            _uiState.update { it.copy(selectedStrokeGuide = guide) }
+        }
     }
 
     fun openCharacterInWriteTab(ch: Char) {
         _uiState.update { it.copy(selectedWriteChar = ch, activeTab = AppTab.WRITE) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val guide = database.getCharStrokeGuide(ch) ?: CharacterStrokeRepository.getOrFallback(ch)
+            _uiState.update { it.copy(selectedStrokeGuide = guide) }
+        }
     }
 
     fun selectStudyBand(band: String) {

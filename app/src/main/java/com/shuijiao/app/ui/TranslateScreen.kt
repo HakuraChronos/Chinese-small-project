@@ -302,6 +302,7 @@ fun TranslateScreenContent(
             ModalBottomSheet(onDismissRequest = onCloseSheet) {
                 OfflinePacksSheetContent(
                     dictionaryCount = uiState.offlineDictionaryCount,
+                    charInfoCount = uiState.offlineCharInfoCount,
                     handwritingState = uiState.handwritingModelState,
                     packStates = uiState.offlinePackStates,
                     onRetryHandwriting = onRetryModelDownload,
@@ -685,23 +686,29 @@ private fun AutocompleteSuggestionsCard(
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
+                        val gloss = listOf(
+                            entry.english.substringBefore(';').trim(),
+                            entry.vietnamese.substringBefore(';').trim()
+                        ).filter { it.isNotEmpty() }.joinToString(" • ")
                         Text(
-                            text = "${entry.english.substringBefore(';')} • ${entry.vietnamese.substringBefore(';')}",
+                            text = gloss,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = CambridgeYellow.copy(alpha = 0.25f)
-                    ) {
-                        Text(
-                            text = entry.tocflBand,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                        )
+                    if (entry.tocflBand.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = CambridgeYellow.copy(alpha = 0.25f)
+                        ) {
+                            Text(
+                                text = entry.tocflBand,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1546,6 +1553,7 @@ private fun BookmarksSheetContent(
 @Composable
 private fun OfflinePacksSheetContent(
     dictionaryCount: Int,
+    charInfoCount: Int,
     handwritingState: ModelState,
     packStates: Map<AppLanguage, PackDownloadState>,
     onRetryHandwriting: () -> Unit,
@@ -1591,10 +1599,10 @@ private fun OfflinePacksSheetContent(
 
         HorizontalDivider()
 
-        // Built-in core dictionary
+        // Built-in massive offline dictionary + MakeMeAHanzi + Unihan
         OfflinePackRow(
-            title = "Core Dictionary + Hán-Việt",
-            subtitle = "$dictionaryCount bundled TOCFL entries • Pinyin • 注音",
+            title = "Full Offline Dictionary + Stroke Order",
+            subtitle = "%,d entries • %,d stroke-order chars • Hán-Việt • 注音".format(dictionaryCount, charInfoCount),
             statusText = "Installed",
             isDownloaded = true,
             isLoading = false,
