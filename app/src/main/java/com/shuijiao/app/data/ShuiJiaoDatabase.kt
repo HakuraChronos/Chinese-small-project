@@ -211,7 +211,7 @@ class ShuiJiaoDatabase(
                 WHERE traditional LIKE ? OR simplified LIKE ?
                 ORDER BY
                    CASE WHEN traditional = ? OR simplified = ? THEN 0 ELSE 1 END,
-                   CASE WHEN tocfl_band != '' THEN 0 ELSE 1 END,
+                   priority ASC,
                    LENGTH(traditional) ASC
                 LIMIT ?
             """.trimIndent()
@@ -224,7 +224,7 @@ class ShuiJiaoDatabase(
                    OR LOWER(english) LIKE ?
                    OR vietnamese_plain LIKE ?
                 ORDER BY
-                   CASE WHEN tocfl_band != '' THEN 0 ELSE 1 END,
+                   priority ASC,
                    CASE WHEN pinyin_plain = ? THEN 0 WHEN pinyin_plain LIKE ? THEN 1 ELSE 2 END,
                    LENGTH(traditional) ASC
                 LIMIT ?
@@ -263,7 +263,7 @@ class ShuiJiaoDatabase(
             SELECT traditional, simplified, pinyin, zhuyin, han_viet, pos, english, vietnamese, tocfl_band, example
             FROM dictionary_entries
             WHERE $whereClause
-            ORDER BY CASE WHEN tocfl_band != '' THEN 0 ELSE 1 END, LENGTH(traditional) ASC
+            ORDER BY priority ASC, LENGTH(traditional) ASC
             LIMIT 1
         """.trimIndent()
 
@@ -292,7 +292,7 @@ class ShuiJiaoDatabase(
               AND traditional != ?
               AND LENGTH(traditional) BETWEEN 2 AND 4
             ORDER BY
-              CASE WHEN tocfl_band != '' THEN 0 ELSE 1 END,
+              priority ASC,
               CASE WHEN traditional LIKE ? THEN 0 ELSE 1 END,
               LENGTH(traditional) ASC
             LIMIT ?
@@ -536,7 +536,7 @@ class ShuiJiaoDatabase(
     }
 
     companion object {
-        private const val DB_NAME = "shuijiao_full_v3.db"
+        private const val DB_NAME = "shuijiao_full_v4.db"
         private const val DB_VERSION = 1
 
         private fun ensurePreloadedDatabase(context: Context): String {

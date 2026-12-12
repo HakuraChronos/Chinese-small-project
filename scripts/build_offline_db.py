@@ -96,8 +96,78 @@ def numbered_syllable_to_marked(syl: str) -> str:
 
 
 def convert_cedict_pinyin(raw_pinyin: str) -> str:
-    parts = raw_pinyin.split()
-    return " ".join(numbered_syllable_to_marked(p) for p in parts)
+    # Split on spaces AND separate concatenated numbered syllables like "shi2ke4"
+    tokens = []
+    for part in raw_pinyin.split():
+        sub = re.findall(r"[a-zA-ZüÜvV:]+[1-5]|[^a-zA-ZüÜvV:1-5]+|[a-zA-ZüÜvV:]+", part)
+        tokens.extend(sub if sub else [part])
+    return " ".join(numbered_syllable_to_marked(p) for p in tokens)
+
+
+# Verified standard Sino-Vietnamese (Hán-Việt) readings to override Unihan's alphabetical Nôm entries
+VERIFIED_HAN_VIET: dict[str, str] = {
+    "一": "Nhất", "二": "Nhị", "三": "Tam", "四": "Tứ", "五": "Ngũ",
+    "六": "Lục", "七": "Thất", "八": "Bát", "九": "Cửu", "十": "Thập",
+    "百": "Bách", "千": "Thiên", "萬": "Vạn", "零": "Linh",
+    "人": "Nhân", "大": "Đại", "小": "Tiểu", "中": "Trung", "國": "Quốc",
+    "台": "Đài", "臺": "Đài", "灣": "Loan", "越": "Việt", "南": "Nam",
+    "北": "Bắc", "東": "Đông", "西": "Tây", "上": "Thượng", "下": "Hạ",
+    "天": "Thiên", "地": "Địa", "山": "Sơn", "水": "Thủy", "火": "Hỏa",
+    "風": "Phong", "雨": "Vũ", "日": "Nhật", "月": "Nguyệt", "木": "Mộc",
+    "花": "Hoa", "金": "Kim", "土": "Thổ", "石": "Thạch", "玉": "Ngọc",
+    "你": "Nhĩ", "我": "Ngã", "他": "Tha", "她": "Tha", "們": "Môn",
+    "好": "Hảo", "不": "Bất", "是": "Thị", "有": "Hữu", "無": "Vô",
+    "沒": "Một", "在": "Tại", "的": "Đích", "了": "Liễu", "和": "Hòa",
+    "喜": "Hỷ", "歡": "Hoan", "愛": "Ái", "心": "Tâm", "情": "Tình",
+    "感": "Cảm", "謝": "Tạ", "對": "Đối", "起": "Khởi", "客": "Khách",
+    "氣": "Khí", "請": "Thỉnh", "問": "Vấn", "題": "Đề", "睡": "Thụy",
+    "覺": "Giác", "學": "Học", "習": "Tập", "生": "Sinh", "老": "Lão",
+    "師": "Sư", "校": "Hiệu", "書": "Thư", "文": "Văn", "字": "Tự",
+    "語": "Ngữ", "言": "Ngôn", "繁": "Phồn", "體": "Thể", "簡": "Giản",
+    "單": "Đơn", "英": "Anh", "典": "Điển", "翻": "Phiên", "譯": "Dịch",
+    "讀": "Độc", "寫": "Tả", "聽": "Thính", "說": "Thuyết", "看": "Khán",
+    "見": "Kiến", "知": "Tri", "道": "Đạo", "得": "Đắc", "想": "Tưởng",
+    "思": "Tư", "意": "Ý", "希": "Hy", "望": "Vọng", "準": "Chuẩn",
+    "備": "Bị", "開": "Khai", "始": "Thủy", "結": "Kết", "束": "Thúc",
+    "成": "Thành", "功": "Công", "作": "Tác", "休": "Hưu", "息": "Tức",
+    "幫": "Bang", "助": "Trợ", "家": "Gia", "朋": "Bằng", "友": "Hữu",
+    "時": "Thời", "間": "Gian", "今": "Kim", "明": "Minh", "昨": "Tạc",
+    "現": "Hiện", "早": "Tảo", "晚": "Vãn", "吃": "Ngật", "飯": "Phạn",
+    "喝": "Hát", "茶": "Trà", "奶": "Nãi", "麵": "Diện", "餃": "Giảo",
+    "高": "Cao", "興": "Hưng", "快": "Khoái", "樂": "Lạc", "幸": "Hạnh",
+    "福": "Phúc", "平": "Bình", "安": "An", "健": "Kiện", "康": "Khang",
+    "漂": "Phiếu", "亮": "Lượng", "車": "Xa", "機": "Cơ", "飛": "Phi",
+    "電": "Điện", "腦": "Não", "手": "Thủ", "網": "Võng", "軟": "Nhuyễn",
+    "資": "Tư", "訊": "Tấn", "影": "Ảnh", "片": "Phiến", "音": "Âm",
+    "加": "Gia", "油": "Du", "媽": "Ma", "爸": "Ba", "關": "Quan", "係": "Hệ",
+}
+
+
+def compute_entry_priority(pinyin: str, english: str) -> int:
+    """
+    Ranks entries so common everyday meanings ALWAYS appear before surnames,
+    archaic variants, abbreviations, and proper nouns:
+      0 = curated TOCFL
+      1 = common everyday word
+      2 = capitalized proper noun / place / dynasty
+      3 = variant / abbreviation / archaic / classifier-only
+      4 = surname
+    """
+    en_low = english.lower().strip()
+    if en_low.startswith("surname ") or "; surname " in en_low and en_low.startswith("surname"):
+        return 4
+    if (
+        en_low.startswith("variant of ")
+        or en_low.startswith("old variant of ")
+        or en_low.startswith("archaic variant of ")
+        or en_low.startswith("abbr. for ")
+        or en_low.startswith("see ")
+        or en_low.startswith("erhua variant of ")
+    ):
+        return 3
+    if pinyin and pinyin[0].isupper():
+        return 2
+    return 1
 
 
 def parse_unihan(zip_path: Path):
@@ -176,6 +246,8 @@ def build_database():
     mmh_gfx_path = download_file("mmh_graphics.txt", URLS["mmh_graphics.txt"])
 
     han_viet_map, s2t_map = parse_unihan(unihan_zip)
+    # Overlay verified standard Sino-Vietnamese readings over Unihan's alphabetical Nôm entries
+    han_viet_map.update(VERIFIED_HAN_VIET)
 
     if OUT_DB.exists():
         OUT_DB.unlink()
@@ -203,7 +275,8 @@ def build_database():
             vietnamese TEXT NOT NULL DEFAULT '',
             vietnamese_plain TEXT NOT NULL DEFAULT '',
             tocfl_band TEXT NOT NULL DEFAULT '',
-            example TEXT NOT NULL DEFAULT ''
+            example TEXT NOT NULL DEFAULT '',
+            priority INTEGER NOT NULL DEFAULT 1
         );
 
         CREATE TABLE char_info (
@@ -303,13 +376,14 @@ def build_database():
                         normalize_search(vi),
                         tocfl,
                         example,
+                        0,
                     )
                 )
     cur.executemany(
         """
         INSERT INTO dictionary_entries
-        (traditional, simplified, pinyin, pinyin_plain, zhuyin, han_viet, han_viet_plain, pos, english, vietnamese, vietnamese_plain, tocfl_band, example)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (traditional, simplified, pinyin, pinyin_plain, zhuyin, han_viet, han_viet_plain, pos, english, vietnamese, vietnamese_plain, tocfl_band, example, priority)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         curated_rows,
     )
@@ -341,6 +415,7 @@ def build_database():
             seen_pairs.add(key)
 
             hv = compose_han_viet(trad, han_viet_map)
+            prio = compute_entry_priority(pinyin, en)
             cedict_rows.append(
                 (
                     trad,
@@ -356,14 +431,15 @@ def build_database():
                     "",
                     "",
                     "",
+                    prio,
                 )
             )
             if len(cedict_rows) >= 5000:
                 cur.executemany(
                     """
                     INSERT INTO dictionary_entries
-                    (traditional, simplified, pinyin, pinyin_plain, zhuyin, han_viet, han_viet_plain, pos, english, vietnamese, vietnamese_plain, tocfl_band, example)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (traditional, simplified, pinyin, pinyin_plain, zhuyin, han_viet, han_viet_plain, pos, english, vietnamese, vietnamese_plain, tocfl_band, example, priority)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     cedict_rows,
                 )
@@ -373,8 +449,8 @@ def build_database():
         cur.executemany(
             """
             INSERT INTO dictionary_entries
-            (traditional, simplified, pinyin, pinyin_plain, zhuyin, han_viet, han_viet_plain, pos, english, vietnamese, vietnamese_plain, tocfl_band, example)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (traditional, simplified, pinyin, pinyin_plain, zhuyin, han_viet, han_viet_plain, pos, english, vietnamese, vietnamese_plain, tocfl_band, example, priority)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             cedict_rows,
         )

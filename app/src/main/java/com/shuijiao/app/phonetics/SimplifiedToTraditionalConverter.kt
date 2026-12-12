@@ -7,7 +7,7 @@ package com.shuijiao.app.phonetics
  */
 object SimplifiedToTraditionalConverter {
 
-    // Taiwan-specific phrase replacements (applied before char-by-char conversion)
+    // Taiwan-specific & 1-to-many context-aware phrase replacements (applied before char-by-char conversion)
     private val s2twPhrases: List<Pair<String, String>> = listOf(
         "软件" to "軟體",
         "硬件" to "硬體",
@@ -20,7 +20,37 @@ object SimplifiedToTraditionalConverter {
         "土豆" to "馬鈴薯",
         "西红柿" to "番茄",
         "方便面" to "泡麵",
-        "冰淇淋" to "冰淇淋",
+        "牛肉面" to "牛肉麵",
+        "拉面" to "拉麵",
+        "面条" to "麵條",
+        "面包" to "麵包",
+        "面粉" to "麵粉",
+        "意大利面" to "義大利麵",
+        "头发" to "頭髮",
+        "理发" to "理髮",
+        "发现" to "發現",
+        "发生" to "發生",
+        "发展" to "發展",
+        "干净" to "乾淨",
+        "饼干" to "餅乾",
+        "干嘛" to "幹嘛",
+        "干什么" to "幹什麼",
+        "皇后" to "皇后",
+        "然后" to "然後",
+        "以后" to "以後",
+        "最后" to "最後",
+        "后面" to "後面",
+        "里面" to "裡面",
+        "这里" to "這裡",
+        "那里" to "那裡",
+        "哪里" to "哪裡",
+        "复习" to "複習",
+        "复杂" to "複雜",
+        "恢复" to "恢復",
+        "回复" to "回覆",
+        "日历" to "日曆",
+        "历史" to "歷史",
+        "轻松" to "輕鬆",
         "打印机" to "印表機",
         "鼠标" to "滑鼠",
         "内存" to "記憶體",
@@ -71,7 +101,7 @@ object SimplifiedToTraditionalConverter {
         '罗' to '羅', '逻' to '邏', '妈' to '媽', '马' to '馬', '吗' to '嗎', '码' to '碼',
         '买' to '買', '卖' to '賣', '迈' to '邁', '麦' to '麥', '满' to '滿', '猫' to '貓',
         '贸' to '貿', '么' to '麼', '没' to '沒', '门' to '門', '们' to '們', '梦' to '夢',
-        '弥' to '彌', '谜' to '謎', '绵' to '綿', '面' to '麵', '灭' to '滅', '鸣' to '鳴',
+        '弥' to '彌', '谜' to '謎', '绵' to '綿', '灭' to '滅', '鸣' to '鳴',
         '铭' to '銘', '亩' to '畝', '难' to '難', '脑' to '腦', '闹' to '鬧', '拟' to '擬',
         '酿' to '釀', '鸟' to '鳥', '宁' to '寧', '农' to '農', '浓' to '濃', '欧' to '歐',
         '盘' to '盤', '庞' to '龐', '赔' to '賠', '喷' to '噴', '鹏' to '鵬', '骗' to '騙',
@@ -163,15 +193,26 @@ object SimplifiedToTraditionalConverter {
 
     fun toTraditional(simplifiedText: String): String {
         if (simplifiedText.isBlank()) return simplifiedText
-        var text = simplifiedText
-        for ((s, t) in s2twPhrases) {
-            if (text.contains(s)) {
-                text = text.replace(s, t)
+        val sb = StringBuilder(simplifiedText.length)
+        var i = 0
+        val n = simplifiedText.length
+        while (i < n) {
+            var matchedPhrase: Pair<String, String>? = null
+            for (pair in s2twPhrases) {
+                if (simplifiedText.startsWith(pair.first, startIndex = i)) {
+                    if (matchedPhrase == null || pair.first.length > matchedPhrase.first.length) {
+                        matchedPhrase = pair
+                    }
+                }
             }
-        }
-        val sb = StringBuilder(text.length)
-        for (ch in text) {
-            sb.append(s2tChars[ch] ?: ch)
+            if (matchedPhrase != null) {
+                sb.append(matchedPhrase.second)
+                i += matchedPhrase.first.length
+            } else {
+                val ch = simplifiedText[i]
+                sb.append(s2tChars[ch] ?: ch)
+                i++
+            }
         }
         return sb.toString()
     }

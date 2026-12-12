@@ -22,6 +22,9 @@ class OfflinePhoneticsTest {
     fun simplifiedToTraditionalConvertsTaiwanTermsAndChars() {
         assertEquals("我喜歡學習繁體中文", SimplifiedToTraditionalConverter.toTraditional("我喜欢学习繁体中文"))
         assertEquals("這個軟體的資訊很方便", SimplifiedToTraditionalConverter.toTraditional("这个软件的信息很方便"))
+        // Context-aware 1-to-many disambiguation (面 = face vs 麵 = noodles; 后 = queen vs 後 = after)
+        assertEquals("前面有一碗牛肉麵", SimplifiedToTraditionalConverter.toTraditional("前面有一碗牛肉面"))
+        assertEquals("皇后以後會回來", SimplifiedToTraditionalConverter.toTraditional("皇后以后会回来"))
     }
 
     @Test
