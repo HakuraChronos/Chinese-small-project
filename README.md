@@ -1,6 +1,6 @@
 # ShuiJiao (睡覺) — Traditional Chinese Dictionary & Learning App
 
-An offline-first Android app built with **Kotlin + Jetpack Compose (Material 3)** in a **Cambridge Dictionary–inspired** UI to help users learn, search, and practice **Traditional Chinese (繁體中文)** with **English** and **Vietnamese** translation.
+An offline-first Android app built  to help users learn, search, and practice **Traditional Chinese (繁體中文)** with **English** and **Vietnamese** translation.
 
 ## Download APK for Android Phone
 
