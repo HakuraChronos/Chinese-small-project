@@ -24,6 +24,14 @@ An offline-first Android app built  to help users learn, search, and practice **
   - **TOCFL A1 / A2 / B1** vocabulary decks.
   - SQLite-backed **Spaced-Repetition Flashcards (SRS)** and **Multiple-Choice Quizzes** with streak tracking.
 
+## Versioning Policy
+
+ShuiJiao follows a clear release versioning scheme (reflected in both GitHub Releases and `ShuiJiao-<version>-release.apk` filenames):
+
+- **Patch / Fix (`vX.Y.Z`, e.g. `v1.4.1`, `v1.4.2`)**: Bug fixes, crash fixes, and data accuracy patches.
+- **Minor / Feature (`vX.Y`, e.g. `v1.5`, `v1.6`)**: New features, UI/UX additions, or functional changes.
+- **Major (`vX.0`, e.g. `v2.0`)**: Major redesigns or breaking architectural changes.
+
 ## Build from Source
 
 ```bash
