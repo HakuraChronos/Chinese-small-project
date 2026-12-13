@@ -25,7 +25,7 @@ CACHE_DIR = ROOT / "scripts" / "cache"
 ASSETS_DIR = ROOT / "app" / "src" / "main" / "assets"
 CURATED_TSV = ASSETS_DIR / "offline_dictionary.tsv"
 OUT_DB = CACHE_DIR / "shuijiao_preloaded.db"
-OUT_GZ = ASSETS_DIR / "shuijiao_preloaded.db.gz"
+OUT_GZ = ASSETS_DIR / "shuijiao_preloaded.bin"
 
 URLS = {
     "cedict.txt.gz": "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz",
@@ -519,6 +519,7 @@ def build_database():
         """
     )
     conn.commit()
+    cur.execute("PRAGMA user_version = 1")
     cur.execute("VACUUM")
     conn.close()
 

@@ -28,7 +28,45 @@ class ShuiJiaoDatabase(
 ) : SQLiteOpenHelper(context, ensurePreloadedDatabase(context), null, DB_VERSION) {
 
     override fun onCreate(db: SQLiteDatabase) {
-        // Preloaded DB already contains all tables; ensure user tables exist if created empty
+        // Preloaded DB already contains all tables; keep defensive IF NOT EXISTS schemas
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS dictionary_entries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                traditional TEXT NOT NULL,
+                simplified TEXT NOT NULL,
+                pinyin TEXT NOT NULL,
+                pinyin_plain TEXT NOT NULL,
+                zhuyin TEXT NOT NULL DEFAULT '',
+                han_viet TEXT NOT NULL DEFAULT '',
+                han_viet_plain TEXT NOT NULL DEFAULT '',
+                pos TEXT NOT NULL DEFAULT '',
+                english TEXT NOT NULL,
+                vietnamese TEXT NOT NULL DEFAULT '',
+                vietnamese_plain TEXT NOT NULL DEFAULT '',
+                tocfl_band TEXT NOT NULL DEFAULT '',
+                example TEXT NOT NULL DEFAULT '',
+                priority INTEGER NOT NULL DEFAULT 1
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS char_info (
+                character TEXT PRIMARY KEY,
+                radical TEXT NOT NULL DEFAULT '',
+                decomposition TEXT NOT NULL DEFAULT '',
+                etymology TEXT NOT NULL DEFAULT '',
+                pinyin TEXT NOT NULL DEFAULT '',
+                definition TEXT NOT NULL DEFAULT '',
+                han_viet TEXT NOT NULL DEFAULT '',
+                stroke_count INTEGER NOT NULL DEFAULT 0,
+                medians TEXT NOT NULL DEFAULT ''
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE TABLE IF NOT EXISTS han_viet_chars (character TEXT PRIMARY KEY, reading TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS st_variants (simplified TEXT PRIMARY KEY, traditional TEXT NOT NULL)")
         db.execSQL(
             """
             CREATE TABLE IF NOT EXISTS bookmarks (
@@ -536,21 +574,28 @@ class ShuiJiaoDatabase(
     }
 
     companion object {
-        private const val DB_NAME = "shuijiao_full_v4.db"
+        private const val DB_NAME = "shuijiao_full_v5.db"
         private const val DB_VERSION = 1
 
+        @Synchronized
         private fun ensurePreloadedDatabase(context: Context): String {
             val dbFile = context.getDatabasePath(DB_NAME)
             if (!dbFile.exists() || dbFile.length() < 1024 * 1024) {
                 dbFile.parentFile?.mkdirs()
-                runCatching {
-                    context.assets.open("shuijiao_preloaded.db.gz").use { rawIn ->
+                val tmpFile = java.io.File(dbFile.parentFile, "$DB_NAME.tmp")
+                try {
+                    context.assets.open("shuijiao_preloaded.bin").use { rawIn ->
                         GZIPInputStream(rawIn).use { gzIn ->
-                            FileOutputStream(dbFile).use { out ->
-                                gzIn.copyTo(out, bufferSize = 32 * 1024)
+                            FileOutputStream(tmpFile).use { out ->
+                                gzIn.copyTo(out, bufferSize = 64 * 1024)
                             }
                         }
                     }
+                    if (dbFile.exists()) dbFile.delete()
+                    tmpFile.renameTo(dbFile)
+                } catch (e: Exception) {
+                    tmpFile.delete()
+                    android.util.Log.e("ShuiJiaoDB", "Failed to unpack preloaded DB", e)
                 }
             }
             return DB_NAME
