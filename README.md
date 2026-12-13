@@ -4,8 +4,8 @@ An offline-first Android app built  to help users learn, search, and practice **
 
 ## Download APK for Android Phone
 
-1. Open [releases/ShuiJiao-1.0-release.apk](releases/ShuiJiao-1.0-release.apk) on your Android phone.
-2. Tap **Download raw file** (or the download icon).
+1. Open [GitHub Releases (Latest)](https://github.com/HakuraChronos/Chinese-small-project/releases/latest) on your Android phone.
+2. Tap **`ShuiJiao-<version>-release.apk`** under **Assets** to download.
 3. Open the downloaded `.apk` and allow **Install unknown apps** if prompted.
 4. On first launch, tap the yellow **Offline Packs** cloud icon in the top bar and tap **Download All** on Wi-Fi to cache all offline handwriting and sentence-translation packs.
 
