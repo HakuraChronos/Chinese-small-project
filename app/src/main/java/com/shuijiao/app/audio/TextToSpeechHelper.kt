@@ -14,10 +14,11 @@ class TextToSpeechHelper(context: Context) {
         }
     }
 
-    fun speak(text: String, language: AppLanguage) {
+    fun speak(text: String, language: AppLanguage, speechRate: Float = 1.0f) {
         if (!isReady || text.isBlank()) return
         val engine = tts ?: return
         engine.language = language.locale
+        engine.setSpeechRate(speechRate.coerceIn(0.4f, 1.5f))
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "shuijiao_tts")
     }
 

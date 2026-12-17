@@ -86,6 +86,7 @@ import com.shuijiao.app.model.DictionarySense
 import com.shuijiao.app.model.DrawnStroke
 import com.shuijiao.app.model.PackDownloadState
 import com.shuijiao.app.model.PronunciationMode
+import com.shuijiao.app.model.SentenceAnalysis
 import com.shuijiao.app.model.TranslationResult
 import com.shuijiao.app.ui.components.HandwritingPad
 import com.shuijiao.app.ui.theme.CambridgeBlue
@@ -110,10 +111,25 @@ private val StarterWords = listOf(
     StarterWord("加油", "jiā yóu", "ㄐㄧㄚ ㄧㄡˊ", "Gia Du", "keep going • cố lên")
 )
 
+private data class BeginnerPhrase(
+    val tag: String,
+    val chinese: String,
+    val glossVi: String
+)
+
+private val BeginnerPhrases = listOf(
+    BeginnerPhrase("Food • Ăn uống", "我明天想去台北吃牛肉麵。", "Ngày mai tôi muốn đi Đài Bắc ăn mì bò."),
+    BeginnerPhrase("Travel • Hỏi đường", "請問洗手間在哪裡？", "Xin hỏi nhà vệ sinh ở đâu?"),
+    BeginnerPhrase("Shop • Mua sắm", "這杯珍珠奶茶多少錢？", "Ly trà sữa trân châu này bao nhiêu tiền?"),
+    BeginnerPhrase("Polite • Giao tiếp", "對不起，我不太會說中文。", "Xin lỗi, tôi chưa biết nói tiếng Trung lắm."),
+    BeginnerPhrase("Study • Học tập", "因為我很喜歡台灣，所以開始學繁體中文。", "Vì tôi rất thích Đài Loan nên bắt đầu học tiếng Trung phồn thể.")
+)
+
 @Composable
 fun TranslateScreen(
     viewModel: MainViewModel,
     onSpeak: (String, AppLanguage) -> Unit,
+    onSpeakSlow: (String, AppLanguage) -> Unit = onSpeak,
     onCameraOcr: () -> Unit = {},
     onVoiceSearch: (AppLanguage) -> Unit = {}
 ) {
@@ -146,7 +162,8 @@ fun TranslateScreen(
         onOpenCharBreakdown = viewModel::openCharacterInWriteTab,
         onCameraOcr = onCameraOcr,
         onVoiceSearch = { onVoiceSearch(uiState.sourceLanguage) },
-        onSpeak = onSpeak
+        onSpeak = onSpeak,
+        onSpeakSlow = onSpeakSlow
     )
 }
 
@@ -180,7 +197,8 @@ fun TranslateScreenContent(
     onOpenCharBreakdown: (Char) -> Unit = {},
     onCameraOcr: () -> Unit = {},
     onVoiceSearch: () -> Unit = {},
-    onSpeak: (String, AppLanguage) -> Unit = { _, _ -> }
+    onSpeak: (String, AppLanguage) -> Unit = { _, _ -> },
+    onSpeakSlow: (String, AppLanguage) -> Unit = { _, _ -> }
 ) {
     val clipboard = LocalClipboardManager.current
 
@@ -264,8 +282,14 @@ fun TranslateScreenContent(
                     onSpeakSource = {
                         onSpeak(uiState.translationResult.sourceText, uiState.translationResult.sourceLang)
                     },
+                    onSpeakSourceSlow = {
+                        onSpeakSlow(uiState.translationResult.sourceText, uiState.translationResult.sourceLang)
+                    },
                     onSpeakTarget = {
                         onSpeak(uiState.translationResult.translatedText, uiState.translationResult.targetLang)
+                    },
+                    onSpeakTargetSlow = {
+                        onSpeakSlow(uiState.translationResult.translatedText, uiState.translationResult.targetLang)
                     },
                     onCopyTarget = {
                         clipboard.setText(AnnotatedString(uiState.translationResult.translatedText))
@@ -273,6 +297,7 @@ fun TranslateScreenContent(
                 )
             } else if (!uiState.isTranslating) {
                 StarterWordsSection(onWordClick = onLookupWord)
+                BeginnerPhrasesSection(onPhraseClick = onLookupWord)
             }
 
             // Recent Lookups (persisted in SQLite)
@@ -727,7 +752,9 @@ private fun DictionaryEntryCard(
     onLookupWord: (String) -> Unit,
     onSpeakChinese: (String) -> Unit,
     onSpeakSource: () -> Unit,
+    onSpeakSourceSlow: () -> Unit,
     onSpeakTarget: () -> Unit,
+    onSpeakTargetSlow: () -> Unit,
     onCopyTarget: () -> Unit
 ) {
     Surface(
@@ -803,19 +830,27 @@ private fun DictionaryEntryCard(
                         )
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onToggleBookmark, modifier = Modifier.size(34.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        IconButton(onClick = onToggleBookmark, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                                 contentDescription = "Save word",
                                 tint = if (isBookmarked) CambridgeYellow else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(modifier = Modifier.width(2.dp))
                         AudioCircleButton(
                             label = if (result.sourceLang.isChinese) "TW" else result.sourceLang.code.uppercase(),
                             onClick = onSpeakSource
                         )
+                        if (result.sourceLang.isChinese) {
+                            AudioCircleButton(
+                                label = "0.6x",
+                                onClick = onSpeakSourceSlow
+                            )
+                        }
                     }
                 }
 
@@ -903,7 +938,11 @@ private fun DictionaryEntryCard(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Row {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (result.targetLang.isChinese) {
+                                    AudioCircleButton(label = "0.6x", onClick = onSpeakTargetSlow)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                }
                                 IconButton(onClick = onSpeakTarget, modifier = Modifier.size(32.dp)) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.VolumeUp,
@@ -957,6 +996,19 @@ private fun DictionaryEntryCard(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                    }
+                }
+
+                // Beginner Sentence Analysis: Ruby Text (Pinyin/注音 + Tone Colors), Word-by-Word Gloss, Tone Sandhi & Grammar
+                result.sentenceAnalysis?.let { analysis ->
+                    val chineseTokens = analysis.tokens.filter { !it.isPunctuation }
+                    if (chineseTokens.size >= 2 || analysis.grammarTips.isNotEmpty() || analysis.toneSandhiNotes.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        SentenceAnalysisSection(
+                            analysis = analysis,
+                            pronunciationMode = pronunciationMode,
+                            onTokenClick = onLookupWord
+                        )
                     }
                 }
 
@@ -1302,6 +1354,299 @@ private fun DictionaryEntryCard(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+private fun toneColorFor(tone: Int, defaultColor: Color): Color = when (tone) {
+    1 -> Color(0xFFC62828) // Tone 1: Crimson Red
+    2 -> Color(0xFF2E7D32) // Tone 2: Forest Green
+    3 -> Color(0xFF1565C0) // Tone 3: Cobalt Blue
+    4 -> Color(0xFF6A1B9A) // Tone 4: Deep Purple
+    5 -> Color(0xFF616161) // Neutral: Slate Gray
+    else -> defaultColor
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SentenceAnalysisSection(
+    analysis: SentenceAnalysis,
+    pronunciationMode: PronunciationMode,
+    onTokenClick: (String) -> Unit
+) {
+    var useToneColors by remember { mutableStateOf(true) }
+    val defaultInk = MaterialTheme.colorScheme.onSurface
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Section header + Tone Colors toggle
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "SENTENCE BREAKDOWN • PHÂN TÍCH TỪNG TỪ",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = CambridgeBlue,
+                letterSpacing = 0.5.sp
+            )
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (useToneColors) CambridgeBlue.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.clickable { useToneColors = !useToneColors }
+            ) {
+                Text(
+                    text = if (useToneColors) "Tone Colors: ON" else "Tone Colors: OFF",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (useToneColors) CambridgeBlue else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+
+        // Compact 4-tone legend for beginners
+        if (useToneColors) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("T1 ¯", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = toneColorFor(1, defaultInk))
+                Text("T2 ˊ", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = toneColorFor(2, defaultInk))
+                Text("T3 ˇ", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = toneColorFor(3, defaultInk))
+                Text("T4 ˋ", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = toneColorFor(4, defaultInk))
+                Text("• Tap any word", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        // Ruby Text Word-by-Word Tiles
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            analysis.tokens.forEach { tok ->
+                if (tok.isPunctuation) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = tok.text,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    val inkColor = if (useToneColors) toneColorFor(tok.primaryTone, defaultInk) else defaultInk
+                    val shortGloss = tok.meaningVi.ifBlank { tok.meaningEn }.ifBlank { tok.hanViet }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (useToneColors && tok.primaryTone in 1..4) {
+                                inkColor.copy(alpha = 0.35f)
+                            } else {
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            }
+                        ),
+                        modifier = Modifier.clickable { onTokenClick(tok.text) }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (pronunciationMode == PronunciationMode.BOTH || pronunciationMode == PronunciationMode.PINYIN) {
+                                if (tok.pinyin.isNotBlank()) {
+                                    Text(
+                                        text = tok.pinyin,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = inkColor
+                                    )
+                                }
+                            }
+                            if (pronunciationMode == PronunciationMode.BOTH || pronunciationMode == PronunciationMode.ZHUYIN) {
+                                if (tok.zhuyin.isNotBlank()) {
+                                    Text(
+                                        text = tok.zhuyin,
+                                        fontSize = 10.sp,
+                                        color = inkColor.copy(alpha = 0.9f)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = tok.text,
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Serif,
+                                color = inkColor
+                            )
+                            if (shortGloss.isNotBlank()) {
+                                Text(
+                                    text = shortGloss,
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Tone Sandhi Alerts (Biến điệu)
+        if (analysis.toneSandhiNotes.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = CambridgeYellow.copy(alpha = 0.22f),
+                border = BorderStroke(1.dp, CambridgeYellow)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "TONE SANDHI • LƯU Ý BIẾN ĐIỆU",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = CambridgeNavyDark
+                    )
+                    analysis.toneSandhiNotes.forEach { note ->
+                        Column {
+                            Text(
+                                text = "${note.segment} — ${note.ruleTitle}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = note.detailVi,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Beginner Grammar Explanations
+        if (analysis.grammarTips.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = CambridgeBlue.copy(alpha = 0.07f),
+                border = BorderStroke(1.dp, CambridgeBlue.copy(alpha = 0.25f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "BEGINNER GRAMMAR • NGỮ PHÁP TRONG CÂU",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = CambridgeBlue,
+                        letterSpacing = 0.5.sp
+                    )
+                    analysis.grammarTips.forEachIndexed { idx, tip ->
+                        if (idx > 0) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = CambridgeBlue.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = tip.pattern,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CambridgeBlue,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Text(
+                                    text = tip.titleVi,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Text(
+                                text = tip.explanationVi,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = tip.explanationEn,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BeginnerPhrasesSection(onPhraseClick: (String) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = "BEGINNER PHRASES • CÂU GIAO TIẾP MẪU (TAP TO ANALYZE)",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = CambridgeBlue,
+                letterSpacing = 0.6.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            BeginnerPhrases.forEachIndexed { index, phrase ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPhraseClick(phrase.chinese) }
+                        .padding(vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = phrase.tag,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CambridgeBlue,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = phrase.chinese,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Serif
+                    )
+                    Text(
+                        text = phrase.glossVi,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

@@ -312,6 +312,26 @@ class ShuiJiaoDatabase(
     }
 
     /**
+     * Fast indexed lookup by exact Traditional or Simplified word (ordered by priority ASC),
+     * used by SentenceAnalyzer's offline Forward Maximum Matching tokenizer.
+     */
+    fun findBestWordEntry(word: String): DictionaryEntry? {
+        if (word.isEmpty()) return null
+        val sql = """
+            SELECT traditional, simplified, pinyin, zhuyin, han_viet, pos, english, vietnamese, tocfl_band, example
+            FROM dictionary_entries
+            WHERE traditional = ? OR simplified = ?
+            ORDER BY priority ASC
+            LIMIT 1
+        """.trimIndent()
+        return runCatching {
+            readableDatabase.rawQuery(sql, arrayOf(word, word)).use { c ->
+                if (c.moveToFirst()) readDictionaryRow(c) else null
+            }
+        }.getOrNull()
+    }
+
+    /**
      * Finds compound words across the 125k+ dictionary that start with or contain the queried characters.
      */
     fun findRelatedCompounds(chineseText: String, limit: Int = 6): List<DictionaryEntry> {

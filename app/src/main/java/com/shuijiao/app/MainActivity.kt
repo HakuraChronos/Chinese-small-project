@@ -121,7 +121,8 @@ class MainActivity : ComponentActivity() {
                         when (uiState.activeTab) {
                             AppTab.DICTIONARY -> TranslateScreen(
                                 viewModel = mainViewModel,
-                                onSpeak = { text, lang -> ttsHelper.speak(text, lang) },
+                                onSpeak = { text, lang -> ttsHelper.speak(text, lang, 1.0f) },
+                                onSpeakSlow = { text, lang -> ttsHelper.speak(text, lang, 0.62f) },
                                 onCameraOcr = {
                                     try {
                                         cameraLauncher.launch(null)

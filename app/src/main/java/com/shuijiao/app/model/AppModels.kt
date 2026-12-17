@@ -69,6 +69,40 @@ data class WordExplanation(
     val contextualExamples: List<UsageExample> = emptyList()
 )
 
+data class SentenceToken(
+    val text: String,
+    val pinyin: String = "",
+    val zhuyin: String = "",
+    val hanViet: String = "",
+    val meaningEn: String = "",
+    val meaningVi: String = "",
+    val primaryTone: Int = 0,
+    val isPunctuation: Boolean = false
+)
+
+data class GrammarTip(
+    val pattern: String,
+    val titleVi: String,
+    val explanationVi: String,
+    val explanationEn: String
+)
+
+data class ToneSandhiNote(
+    val segment: String,
+    val ruleTitle: String,
+    val detailVi: String,
+    val detailEn: String
+)
+
+data class SentenceAnalysis(
+    val tokens: List<SentenceToken>,
+    val fullPinyin: String,
+    val fullZhuyin: String,
+    val fullHanViet: String,
+    val grammarTips: List<GrammarTip> = emptyList(),
+    val toneSandhiNotes: List<ToneSandhiNote> = emptyList()
+)
+
 data class DictionaryEntry(
     val traditional: String,
     val simplified: String,
@@ -96,6 +130,7 @@ data class TranslationResult(
     val senses: List<DictionarySense> = emptyList(),
     val examples: List<String> = emptyList(),
     val explanation: WordExplanation? = null,
+    val sentenceAnalysis: SentenceAnalysis? = null,
     val isOfflineResult: Boolean = false,
     val timestamp: Long = System.currentTimeMillis()
 )

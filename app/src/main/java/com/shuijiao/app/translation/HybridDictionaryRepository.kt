@@ -60,21 +60,11 @@ class HybridDictionaryRepository(
             return Result.success(entryToTranslationResult(localMatch, source, target))
         }
 
-        // Tier 2: Online API (for full sentences or words outside local DB), enriched with Unihan Hán-Việt
+        // Tier 2: Online API (for full sentences or words outside local DB), enriched with offline sentence analysis
         val onlineResult = onlineService.translate(trimmed, source, target)
         if (onlineResult.isSuccess) {
             val base = onlineResult.getOrThrow()
-            val chineseText = when {
-                source.isChinese -> base.sourceText
-                target.isChinese -> base.translatedText
-                else -> null
-            }
-            val enriched = base.copy(
-                hanViet = base.hanViet ?: chineseText?.let { database.lookupHanViet(it) ?: HanVietDictionary.lookup(it) },
-                explanation = chineseText?.let { WordKnowledgeRepository.buildExplanation(it, database) },
-                isOfflineResult = false
-            )
-            return Result.success(enriched)
+            return Result.success(enrichWithSentenceAnalysis(base, isOffline = false))
         }
 
         // Tier 3: Automatic on-device ML Kit offline sentence translation fallback
@@ -86,17 +76,8 @@ class HybridDictionaryRepository(
             } else {
                 base.translatedText
             }
-            val chineseText = when {
-                source.isChinese -> base.sourceText
-                target.isChinese -> finalTranslated
-                else -> null
-            }
             return Result.success(
-                base.copy(
-                    translatedText = finalTranslated,
-                    hanViet = chineseText?.let { database.lookupHanViet(it) ?: HanVietDictionary.lookup(it) },
-                    explanation = chineseText?.let { WordKnowledgeRepository.buildExplanation(it, database) }
-                )
+                enrichWithSentenceAnalysis(base.copy(translatedText = finalTranslated), isOffline = true)
             )
         }
 
@@ -104,6 +85,30 @@ class HybridDictionaryRepository(
             offlineResult.exceptionOrNull()
                 ?: onlineResult.exceptionOrNull()
                 ?: IllegalStateException("Unable to translate offline or online")
+        )
+    }
+
+    private fun enrichWithSentenceAnalysis(
+        base: TranslationResult,
+        isOffline: Boolean
+    ): TranslationResult {
+        val chineseText = when {
+            base.sourceLang.isChinese -> base.sourceText
+            base.targetLang.isChinese -> base.translatedText
+            else -> null
+        }
+        val analysis = chineseText?.let { SentenceAnalyzer.analyze(it, database) }
+        val hanViet = base.hanViet
+            ?: analysis?.fullHanViet?.takeIf { it.isNotBlank() }
+            ?: chineseText?.let { database.lookupHanViet(it) ?: HanVietDictionary.lookup(it) }
+
+        return base.copy(
+            pinyin = base.pinyin?.takeIf { it.isNotBlank() } ?: analysis?.fullPinyin?.takeIf { it.isNotBlank() },
+            zhuyin = base.zhuyin?.takeIf { it.isNotBlank() } ?: analysis?.fullZhuyin?.takeIf { it.isNotBlank() },
+            hanViet = hanViet,
+            explanation = base.explanation ?: chineseText?.let { WordKnowledgeRepository.buildExplanation(it, database) },
+            sentenceAnalysis = analysis,
+            isOfflineResult = isOffline
         )
     }
 
@@ -147,6 +152,7 @@ class HybridDictionaryRepository(
             senses = listOf(DictionarySense(partOfSpeech = entry.pos, meanings = meaningsList)),
             examples = if (entry.example.isNotBlank()) listOf(entry.example) else emptyList(),
             explanation = WordKnowledgeRepository.buildExplanation(entry.traditional, database),
+            sentenceAnalysis = if (entry.traditional.length >= 2) SentenceAnalyzer.analyze(entry.traditional, database) else null,
             isOfflineResult = true
         )
     }
