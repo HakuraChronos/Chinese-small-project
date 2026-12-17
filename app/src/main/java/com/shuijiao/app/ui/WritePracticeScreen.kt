@@ -91,25 +91,30 @@ fun WritePracticeScreen(
 ) {
     var isTraceMode by remember { mutableStateOf(false) }
 
-    // Animation state (Watch mode)
-    var animStrokeIndex by remember(selectedChar) { mutableIntStateOf(0) }
-    var isPlaying by remember(selectedChar) { mutableStateOf(true) }
-    val strokeProgress = remember(selectedChar) { Animatable(0f) }
+    // Animation state (Watch mode) — keyed on both selectedChar and guide.character to prevent index race
+    var animStrokeIndex by remember(selectedChar, guide.character) { mutableIntStateOf(0) }
+    var isPlaying by remember(selectedChar, guide.character) { mutableStateOf(true) }
+    val strokeProgress = remember(selectedChar, guide.character) { Animatable(0f) }
 
     // Tracing state (Practice mode)
-    var traceStep by remember(selectedChar, isTraceMode) { mutableIntStateOf(0) }
-    var traceFeedback by remember(selectedChar, isTraceMode) { mutableStateOf("Start at the blue dot and follow the highlighted stroke") }
-    val activePoints = remember(selectedChar, isTraceMode) { mutableStateListOf<DrawnPoint>() }
+    var traceStep by remember(selectedChar, guide.character, isTraceMode) { mutableIntStateOf(0) }
+    var traceFeedback by remember(selectedChar, guide.character, isTraceMode) { mutableStateOf("Start at the blue dot and follow the highlighted stroke") }
+    val activePoints = remember(selectedChar, guide.character, isTraceMode) { mutableStateListOf<DrawnPoint>() }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
     // Run smooth stroke-by-stroke animation in Watch mode
-    LaunchedEffect(selectedChar, isTraceMode, isPlaying, animStrokeIndex) {
+    LaunchedEffect(selectedChar, guide.character, isTraceMode, isPlaying, animStrokeIndex) {
         if (!isTraceMode && isPlaying && guide.strokes.isNotEmpty()) {
+            val safeIdx = animStrokeIndex.coerceIn(0, guide.strokes.lastIndex)
+            if (safeIdx != animStrokeIndex) {
+                animStrokeIndex = safeIdx
+                return@LaunchedEffect
+            }
             strokeProgress.snapTo(0f)
             strokeProgress.animateTo(1f, animationSpec = tween(durationMillis = 650))
             delay(250)
-            if (animStrokeIndex < guide.strokes.lastIndex) {
-                animStrokeIndex++
+            if (safeIdx < guide.strokes.lastIndex) {
+                animStrokeIndex = safeIdx + 1
             } else {
                 delay(700)
                 animStrokeIndex = 0
@@ -388,10 +393,11 @@ fun WritePracticeScreen(
 
                                 if (!isTraceMode) {
                                     // Watch mode: completed strokes in dark ink + current animated stroke in Cambridge Blue
-                                    for (i in 0 until animStrokeIndex) {
+                                    val safeIdx = animStrokeIndex.coerceIn(0, guide.strokes.lastIndex)
+                                    for (i in 0 until safeIdx) {
                                         drawNormalizedStroke(guide.strokes[i], inkColor, 18f, 1f)
                                     }
-                                    val current = guide.strokes[animStrokeIndex]
+                                    val current = guide.strokes[safeIdx]
                                     drawNormalizedStroke(current, CambridgeBlue, 20f, strokeProgress.value)
                                     val startPt = current.first()
                                     drawCircle(

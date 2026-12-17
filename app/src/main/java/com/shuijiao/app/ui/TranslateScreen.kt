@@ -823,7 +823,8 @@ private fun DictionaryEntryCard(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = result.sourceText,
-                            fontSize = 30.sp,
+                            fontSize = if (result.sourceText.length <= 6) 30.sp else 21.sp,
+                            lineHeight = if (result.sourceText.length <= 6) 36.sp else 28.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Serif,
                             color = MaterialTheme.colorScheme.onSurface

@@ -76,16 +76,22 @@ data class MainUiState(
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val database = ShuiJiaoDatabase(application.applicationContext)
+    // Lazy initialization keeps heavy DB decompression (28.8 MB) and ML Kit native OCR loading off the UI main thread!
+    private val databaseLazy = lazy { ShuiJiaoDatabase(application.applicationContext) }
+    private val database: ShuiJiaoDatabase by databaseLazy
+
     private val offlineEngine = OfflineTranslationEngine()
-    private val repository = HybridDictionaryRepository(
-        database = database,
-        onlineService = OnlineTranslationRepository(),
-        offlineEngine = offlineEngine
-    )
+    private val repository by lazy {
+        HybridDictionaryRepository(
+            database = database,
+            onlineService = OnlineTranslationRepository(),
+            offlineEngine = offlineEngine
+        )
+    }
     private val handwritingRecognizer = TraditionalChineseHandwritingRecognizer()
     private val onlineHandwritingRecognizer = OnlineHandwritingRecognizer()
-    private val ocrRecognizer = OfflineChineseOcrRecognizer()
+    private val ocrRecognizerLazy = lazy { OfflineChineseOcrRecognizer() }
+    private val ocrRecognizer: OfflineChineseOcrRecognizer by ocrRecognizerLazy
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -664,7 +670,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         handwritingRecognizer.close()
-        ocrRecognizer.close()
-        database.close()
+        if (ocrRecognizerLazy.isInitialized()) {
+            ocrRecognizer.close()
+        }
+        if (databaseLazy.isInitialized()) {
+            database.close()
+        }
     }
 }

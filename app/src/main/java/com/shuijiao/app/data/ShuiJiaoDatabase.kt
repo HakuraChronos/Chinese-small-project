@@ -270,9 +270,11 @@ class ShuiJiaoDatabase(
             args = arrayOf("$norm%", "%${q.lowercase()}%", "%$norm%", norm, "$norm%", limit.toString())
         }
 
-        readableDatabase.rawQuery(sql, args).use { c ->
-            while (c.moveToNext()) {
-                results.add(readDictionaryRow(c))
+        runCatching {
+            readableDatabase.rawQuery(sql, args).use { c ->
+                while (c.moveToNext()) {
+                    results.add(readDictionaryRow(c))
+                }
             }
         }
         return results
@@ -494,9 +496,11 @@ class ShuiJiaoDatabase(
             """.trimIndent() to arrayOf(band)
         }
 
-        readableDatabase.rawQuery(sql, args).use { c ->
-            while (c.moveToNext()) {
-                results.add(readDictionaryRow(c))
+        runCatching {
+            readableDatabase.rawQuery(sql, args).use { c ->
+                while (c.moveToNext()) {
+                    results.add(readDictionaryRow(c))
+                }
             }
         }
         return results
